@@ -1,0 +1,108 @@
+name: Build & publish
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  BUILD_NUMBER: ${{ github.run_number }}
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Build APK
+        env:
+          GKOS_APP_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          GKOS_APP_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          GKOS_APP_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          GKOS_APP_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$GKOS_APP_KEYSTORE_B64" ]; then
+            export GKOS_APP_KEYSTORE_PATH="$RUNNER_TEMP/gkos-app.p12"
+            echo "$GKOS_APP_KEYSTORE_B64" | base64 -d > "$GKOS_APP_KEYSTORE_PATH"
+          else
+            echo "::warning::Secret ANDROID_KEYSTORE_BASE64 belum diisi; memakai debug signing sementara."
+          fi
+          gradle assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/*.apk "$GITHUB_WORKSPACE/GKost.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: GKost.apk
+          retention-days: 7
+
+  publish:
+    needs: [android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create GitHub Release
+        id: rel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(tr -d ' \n\r' < version.txt)
+          TAG="v${VERSION}-build${BUILD_NUMBER}"
+          node -e '
+            const fs = require("fs");
+            const v = process.env.VER;
+            const b = process.env.BLD;
+            const url = `https://${process.env.GITHUB_REPOSITORY_OWNER}.github.io/${process.env.GITHUB_REPOSITORY.split("/")[1]}/`;
+            let n = {};
+            try { if (fs.existsSync("release-notes.json")) n = JSON.parse(fs.readFileSync("release-notes.json", "utf8")) || {}; } catch {}
+            const lines = [`G Kost (Aplikasi Penghuni) ${v} (build ${b})`, ""];
+            if (n.headline) { lines.push(`**${n.headline}**`, ""); }
+            if (Array.isArray(n.items) && n.items.length) {
+              for (const item of n.items) lines.push(`- ${item}`);
+              lines.push("");
+            }
+            lines.push(`APK Android (~2-4 MB). Halaman unduh: ${url}`);
+            fs.writeFileSync(process.env.RUNNER_TEMP + "/release-notes.md", lines.join("\n"));
+          ' VER="$VERSION" BLD="$BUILD_NUMBER"
+          gh release create "$TAG" dist/GKost.apk \
+            --title "G Kost ${VERSION} (build ${BUILD_NUMBER})" \
+            --notes-file "$RUNNER_TEMP/release-notes.md" \
+            --target "$GITHUB_SHA"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      - name: Build download page
+        env:
+          VERSION: ${{ steps.rel.outputs.version }}
+          BUILD: ${{ github.run_number }}
+          TAG: ${{ steps.rel.outputs.tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          export APK_SIZE=$(stat -c%s dist/GKost.apk)
+          node scripts/make-site.mjs
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4

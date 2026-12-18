@@ -1,0 +1,21 @@
+# Gradle & build outputs
+.gradle/
+build/
+app/build/
+captures/
+.cxx/
+local.properties
+
+# Keystores & secrets
+*.jks
+*.p12
+*.keystore
+*.pem
+
+# IDE & OS
+.idea/
+*.iml
+.DS_Store
+
+# Generated GitHub Pages output
+site/

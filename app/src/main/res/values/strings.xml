@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">G Kost</string>
+    <string name="offline_title">Koneksi Internet Terputus</string>
+    <string name="offline_subtitle">Pastikan Wi-Fi atau paket data Anda aktif, lalu coba muat ulang.</string>
+    <string name="retry">Coba Lagi</string>
+</resources>
