@@ -27,6 +27,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 
 class MainActivity : AppCompatActivity() {
@@ -46,6 +50,7 @@ class MainActivity : AppCompatActivity() {
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var lastBackPressedAt = 0L
     private var hasMainFrameError = false
+    private var lastTargetUrl: String = HOME_URL
 
     private val fileChooserLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -67,11 +72,39 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun showOffline() {
+        hasMainFrameError = true
+        swipeRefresh.isRefreshing = false
+        progressBar.visibility = View.GONE
+        webView.visibility = View.INVISIBLE
+        offlineView.visibility = View.VISIBLE
+    }
+
+    private fun retryLoad() {
+        hasMainFrameError = false
+        offlineView.visibility = View.GONE
+        webView.visibility = View.VISIBLE
+        val target = if (lastTargetUrl.startsWith("https://")) lastTargetUrl else HOME_URL
+        webView.loadUrl(target, APP_HEADERS)
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = true
+            isAppearanceLightNavigationBars = true
+        }
+        val rootContainer = findViewById<View>(R.id.rootContainer)
+        ViewCompat.setOnApplyWindowInsetsListener(rootContainer) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
 
         webView = findViewById(R.id.webView)
         swipeRefresh = findViewById(R.id.swipeRefresh)
@@ -79,20 +112,17 @@ class MainActivity : AppCompatActivity() {
         offlineView = findViewById(R.id.offlineView)
 
         findViewById<Button>(R.id.retryButton).setOnClickListener {
-            hasMainFrameError = false
-            offlineView.visibility = View.GONE
-            if (webView.url.isNullOrBlank()) {
-                webView.loadUrl(HOME_URL, APP_HEADERS)
-            } else {
-                webView.reload()
-            }
+            retryLoad()
         }
 
         swipeRefresh.setColorSchemeColors(ContextCompat.getColor(this, R.color.brand_primary))
         swipeRefresh.setOnChildScrollUpCallback { _, _ -> webView.scrollY > 0 }
         swipeRefresh.setOnRefreshListener {
-            hasMainFrameError = false
-            webView.reload()
+            if (hasMainFrameError) {
+                retryLoad()
+            } else {
+                webView.reload()
+            }
         }
 
         CookieManager.getInstance().apply {
@@ -124,9 +154,11 @@ class MainActivity : AppCompatActivity() {
 
                 if (host == ALLOWED_HOST) {
                     if (path == "/admin" || path.startsWith("/admin/")) {
+                        lastTargetUrl = HOME_URL
                         view?.loadUrl(HOME_URL, APP_HEADERS)
                         return true
                     }
+                    lastTargetUrl = uri.toString()
                     return false
                 }
 
@@ -144,16 +176,21 @@ class MainActivity : AppCompatActivity() {
             }
 
             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
-                hasMainFrameError = false
-                offlineView.visibility = View.GONE
+                if (url != null && url.startsWith("https://")) {
+                    lastTargetUrl = url
+                    hasMainFrameError = false
+                    offlineView.visibility = View.GONE
+                    webView.visibility = View.VISIBLE
+                }
                 super.onPageStarted(view, url, favicon)
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {
                 swipeRefresh.isRefreshing = false
                 progressBar.visibility = View.GONE
-                if (!hasMainFrameError) {
+                if (!hasMainFrameError && url != null && url.startsWith("https://")) {
                     offlineView.visibility = View.GONE
+                    webView.visibility = View.VISIBLE
                 }
                 view?.evaluateJavascript(
                     "window.print = function(){ if(window.AndroidPrint && window.AndroidPrint.print){ window.AndroidPrint.print(); } };",
@@ -169,10 +206,7 @@ class MainActivity : AppCompatActivity() {
                 error: WebResourceError?
             ) {
                 if (request?.isForMainFrame == true) {
-                    hasMainFrameError = true
-                    swipeRefresh.isRefreshing = false
-                    progressBar.visibility = View.GONE
-                    offlineView.visibility = View.VISIBLE
+                    showOffline()
                 }
                 super.onReceivedError(view, request, error)
             }
@@ -180,6 +214,10 @@ class MainActivity : AppCompatActivity() {
 
         webView.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                if (hasMainFrameError) {
+                    progressBar.visibility = View.GONE
+                    return
+                }
                 if (newProgress in 1..99) {
                     progressBar.visibility = View.VISIBLE
                     progressBar.progress = newProgress

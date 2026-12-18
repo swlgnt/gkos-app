@@ -1,9 +1,8 @@
 {
-  "version": "1.0.0",
-  "headline": "Rilis perdana aplikasi penghuni G Kost yang super ringan (~2-4 MB)",
+  "version": "1.0.1",
+  "headline": "Perbaikan tampilan status bar Android 15/16 dan layar offline ramah G Kost",
   "items": [
-    "Tampilan awal bersih tanpa tombol Masuk atau menu Admin; langsung lihat kamar kosong, promo, lokasi, dan pesan kamar.",
-    "Menu Kamar Saya dengan verifikasi OTP cukup 1 kali saja per HP untuk lihat tagihan, cetak kuitansi PDF, dan ajukan perpanjangan.",
-    "Mendukung unggah foto bukti transfer dari Galeri, buka WhatsApp & Google Maps langsung, serta tarik ke bawah untuk muat ulang."
+    "Perbaikan warna ikon status bar (jam, sinyal, baterai) dan area aman layar agar tetap jelas di Android 15 dan 16.",
+    "Perbaikan layar offline agar langsung menampilkan halaman Coba Lagi G Kost tanpa tertutup halaman error bawaan Android saat internet terputus."
   ]
 }
