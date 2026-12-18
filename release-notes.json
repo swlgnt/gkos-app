@@ -1,8 +1,8 @@
 {
-  "version": "1.0.1",
-  "headline": "Perbaikan tampilan status bar Android 15/16 dan layar offline ramah G Kost",
+  "version": "1.0.2",
+  "headline": "Ikon baru biru cerah full-bleed dan penguncian ketat akses admin",
   "items": [
-    "Perbaikan warna ikon status bar (jam, sinyal, baterai) dan area aman layar agar tetap jelas di Android 15 dan 16.",
-    "Perbaikan layar offline agar langsung menampilkan halaman Coba Lagi G Kost tanpa tertutup halaman error bawaan Android saat internet terputus."
+    "Ikon aplikasi G Kost diperbarui menjadi Adaptive Icon biru cerah penuh bergaya senada dengan G Kost Admin.",
+    "Sinkronisasi dengan pembaruan web agar akun pengelola ditolak masuk dari APK penghuni dan highlight tab bawah berpindah mulus."
   ]
 }

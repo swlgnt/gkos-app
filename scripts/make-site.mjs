@@ -72,7 +72,7 @@ const html = `<!doctype html>
 <title>G Kost · Unduh Aplikasi Penghuni</title>
 <link rel="icon" href="icon.png">
 <style>
-  :root{--g:#0D4A38;--bg:#F4F1EA;--ink:#16231E;--mut:#5B6B63;--line:#DCE2DC}
+  :root{--g:#1D4ED8;--bg:#F4F7FC;--ink:#0F1F3D;--mut:#526585;--line:#D4E1F5}
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
   main{max-width:620px;margin:0 auto;padding:28px 18px 48px}
